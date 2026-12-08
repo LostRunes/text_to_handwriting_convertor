@@ -15,6 +15,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=app:app . .
+# WORKDIR is created by root: give the app user the folder so it can write output/ and new profiles
+RUN mkdir -p output && chown -R app:app /home/app/web
 USER app
 
 ENV PORT=7860 \

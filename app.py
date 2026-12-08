@@ -27,6 +27,19 @@ OUTPUT = os.path.join(ROOT, "output")
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 80 * 1024 * 1024
 
+
+@app.errorhandler(Exception)
+def api_error(e):
+    """Send errors on /api/ routes as JSON so the page can show them."""
+    from werkzeug.exceptions import HTTPException
+    code = e.code if isinstance(e, HTTPException) else 500
+    if not request.path.startswith("/api/"):
+        return e if isinstance(e, HTTPException) else ("Internal Server Error", 500)
+    if code == 500:
+        app.logger.exception("request failed")
+    msg = e.description if isinstance(e, HTTPException) else f"{type(e).__name__}: {e}"
+    return jsonify(error=msg), code
+
 PROTECTED = {p.strip().lower() for p in os.environ.get("PROTECTED_PROFILES", "y1,demo").split(",") if p.strip()}
 ALLOW_UPLOADS = os.environ.get("ALLOW_UPLOADS", "1") != "0"
 MAX_TEXT = int(os.environ.get("MAX_TEXT_CHARS", 40000))
@@ -147,7 +160,7 @@ def render():
     pages = render_text(text, prof, Options.from_dict(data.get("options")), notes)
     job = uuid.uuid4().hex[:12]
     d = os.path.join(OUTPUT, job)
-    os.makedirs(d)
+    os.makedirs(d, exist_ok=True)
     names = []
     for i, p in enumerate(pages):
         fn = f"page_{i + 1}.png"

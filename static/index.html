@@ -196,7 +196,7 @@ $("upload").onclick = async () => {
   $("upload").disabled = true; $("upmsg").className = "muted"; $("upmsg").textContent = "Reading your handwriting...";
   try {
     const r = await fetch("/api/profiles", { method: "POST", body: fd });
-    const j = await r.json();
+    const j = await readJson(r);
     if (!r.ok) throw new Error(j.error);
     let msg = `Got ${j.glyph_count} characters from ${j.pages.length} page(s).`;
     if (j.missing) msg += `\nNot written yet (a fallback font is used): ${j.missing}`;
@@ -215,6 +215,13 @@ $("del").onclick = async () => {
   loadProfiles();
 };
 
+async function readJson(r) {
+  // the host may answer with an HTML error page (timeout, out of memory, waking up)
+  try { return await r.clone().json(); }
+  catch { return { error: r.status === 502 || r.status === 503 || r.status === 504
+    ? "The server is busy or still waking up - wait a minute and try again"
+    : `Server error ${r.status} - try again, or try a shorter text` }; }
+}
 $("go").onclick = async () => {
   const options = {};
   ["ink","paper","size","messiness","weight","line_spacing","display_align","seed","consistency","lines","heading_ink","math_ink"].forEach(k => options[k] = $(k).value);
@@ -223,7 +230,7 @@ $("go").onclick = async () => {
   try {
     const r = await fetch("/api/render", { method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ profile: $("profile").value, text: $("text").value, options }) });
-    const j = await r.json();
+    const j = await readJson(r);
     if (!r.ok) throw new Error(j.error || "render failed");
     $("pages").innerHTML = j.pages.map(u => `<img src="${u}" alt="page">`).join("");
     $("pdf").href = j.pdf; $("pdf").style.display = "inline-block";
